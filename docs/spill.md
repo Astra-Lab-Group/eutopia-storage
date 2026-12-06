@@ -80,6 +80,28 @@ the value, or an error naming that the handle is unknown or expired.
 retention policy removed it; the second means the locator was never valid. A caller that got
 one message for both would retry the wrong thing.
 
+## Two callers, one primitive
+
+**This component saves and resolves; it does not decide.** Two different components decide,
+because two different things can make a context too large, and each is visible from one place
+only.
+
+| Trigger | Caller | What it knows |
+|:--|:--|:--|
+| One result is enormous | The tool executor | The size of the value it just produced |
+| The whole context is filling | Compaction | How much of the window remains |
+
+**The first cannot wait for the second.** A 419 KB tool result is already in the context by the
+time compaction notices the window is full, and by then the cost has been paid. The executor
+acts at the moment it holds the value, before it enters the transcript.
+
+**The second catches what no single result explains.** Twenty small results that are each
+individually reasonable can still fill a window; only something watching the total can see it.
+
+**That is why the primitive is small.** A component that decided for itself would have to know
+which of the two was asking, and would then be a policy with two masters. `save` and `resolve`
+are all either caller needs.
+
 ## Size and the budget
 
 **Spilling is triggered by a budget, and the budget is the caller's.** The component is told
@@ -176,6 +198,25 @@ saves nothing.
 
 **过期与未知是两个不同的答案。** 前者意味着值曾经存在、而保留策略移除了它；后者意味着定位符
 从未有效。拿到同一条消息的调用者会去重试错误的东西。
+
+#### 两个调用者，一个原语
+
+**本组件保存与解析；它不做决定。** 两个不同的组件做决定，因为两件不同的事会让上下文变得过大，
+而每一件只从一个地方可见。
+
+| 触发 | 调用者 | 它知道什么 |
+|:--|:--|:--|
+| 一条结果非常巨大 | 工具执行器 | 它刚刚产出的值有多大 |
+| 整个上下文正在被填满 | 压缩 | 窗口还剩多少 |
+
+**第一种不能等第二种。** 压缩注意到窗口满了的时候，一条 419 KB 的工具结果已经在上下文里，
+代价已经付过。执行器在它持有那个值的那一刻行动，在它进入转写之前。
+
+**第二种捕捉没有任何单条结果能解释的东西。** 二十条各自合理的较小结果仍然可以填满一个窗口；
+只有盯着总量的东西才看得见。
+
+**这就是原语之所以小的原因。** 一个自行决定的组件将不得不知道是两者中的哪一个在问，于是它
+成为一个有两个主人的策略。`save` 与 `resolve` 就是任一调用者所需的全部。
 
 #### 大小与预算
 

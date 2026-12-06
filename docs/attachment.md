@@ -45,19 +45,33 @@ on. Trusting the declared type is how a validator becomes a bypass.
 **An admission limit is per attachment and per request.** One limit lets a caller send a
 thousand small files past a check designed for one large one.
 
-## Identity
+## Identity, and why identical content is still two objects
 
-**An attachment is identified by a content digest, not by its name.** Two messages carrying
-the same bytes carry the same attachment.
+**An attachment is identified by a content digest, and the digest is not a storage key.**
 
-| Consequence | Why it is right |
+A digest answers one question: are these the bytes the sender meant to send. It is checked on
+admission and on read, and a mismatch is an error.
+
+**Two messages carrying identical bytes carry two attachments.** The temptation is to store
+one object and point both at it, and it fails on the next line of this contract:
+
+| If content were deduplicated | Then |
 |:--|:--|
-| Sending the same image twice stores it once | Identical content is one object |
-| Renaming a file does not create a second object | A name is not identity |
-| A changed file is a different attachment | The digest changed, so the object did |
+| Two attachments share one object | Their lifetimes are no longer independent |
+| One message is removed | The object cannot be freed while the other points at it |
+| So the system needs a reference count | And every removal must decrement it exactly once |
 
-**Deduplication is by digest within a deployment.** It is not a claim that two deployments
-share storage; it is that one deployment need not keep the same bytes twice.
+**A reference count is the complexity this contract exists to avoid.** The section below says
+compaction does not decrement a count, because a message is one reference among several and
+counting them is how an attachment vanishes while a message still names it. Deduplication
+makes that count mandatory.
+
+**Storage is cheap; a lifetime bug is not.** Two copies of an image cost bytes. One shared
+object with a miscounted reference costs a message that points at nothing, and the model
+cannot tell that from an attachment that was never there.
+
+**The digest still earns its place.** It detects a truncated upload, a mis-declared media type,
+and a corrupted read — all before the content reaches a model.
 
 ## Lifetime
 
@@ -69,9 +83,10 @@ share storage; it is that one deployment need not keep the same bytes twice.
 | The session ends | Retention policy decides, and it is a deployment setting |
 | Every reference is gone | The content becomes a candidate for collection |
 
-**A reference count is not decremented on compaction.** Compaction removes a *message*, and a
-message is one reference among several — counting them would make the attachment vanish while
-a message still pointed at it.
+**Nothing is reference-counted, because nothing is shared.** Compaction removes a *message*;
+the attachments that message named remain addressable by their own identifiers until retention
+policy collects them. A count would exist only to serve deduplication, which the section above
+declines.
 
 **Collection never removes content a live reference names.** That is the whole of the
 guarantee: a dangling reference is the failure mode this component exists to prevent.
@@ -140,18 +155,30 @@ meaning changes when someone edits a file.
 **准入上限按附件、也按请求。** 只有一个上限，会让一个调用者用上千个小文件绕过为「一个大
 文件」设计的检查。
 
-#### 身份
+#### 身份，以及为什么相同内容仍然是两个对象
 
-**一个附件由内容摘要识别，而不是由它的名字。** 两条携带相同字节的消息携带同一个附件。
+**一个附件由内容摘要识别，而摘要不是存储键。**
 
-| 后果 | 为什么是对的 |
+摘要在回答一个问题：这些字节是不是发送者想发的那些。它在准入时与读取时被校验，不相符是一个
+错误。
+
+**两条携带相同字节的消息携带两个附件。** 诱惑在于存一个对象、让两者都指向它，而那会在这条
+契约的下一行上失败：
+
+| 如果内容被去重 | 那么 |
 |:--|:--|
-| 同一张图片发两次只存一份 | 相同的内容是一个对象 |
-| 重命名一个文件不产生第二个对象 | 名字不是身份 |
-| 改动过的文件是另一个附件 | 摘要变了，对象就变了 |
+| 两个附件共用一个对象 | 它们的寿命不再独立 |
+| 一条消息被移除 | 只要另一个还指向它，对象就不能被释放 |
+| 于是系统需要一个引用计数 | 而每一次移除都必须精确地减一 |
 
-**去重是按摘要、在一个部署之内。** 它不是在声称两个部署共享存储；它是在说一个部署不必把
-同样的字节保存两次。
+**引用计数正是这条契约要避免的复杂度。** 下面一节说压缩不递减计数，因为一条消息是若干引用
+之一，而按消息计数会让附件在仍有消息指向它时消失。去重会让那个计数变成必须。
+
+**存储是廉价的；寿命的 bug 不是。** 一张图片的两个副本花费字节。一个共享对象加一次数错的
+引用，花费的是一条指向虚无的消息，而模型无法把它与一个从来就不存在的附件区分开。
+
+**摘要仍然赢得它的位置。** 它检出被截断的上传、被错声明的媒体类型、被损坏的读取——全部发生在
+内容抵达模型之前。
 
 #### 寿命
 
@@ -163,8 +190,9 @@ meaning changes when someone edits a file.
 | 会话结束 | 保留策略决定，而那是一个部署设置 |
 | 每一个引用都消失 | 内容成为一个可回收的候选 |
 
-**压缩时不递减引用计数。** 压缩移除的是一条*消息*，而一条消息是若干引用之一——按消息计数
-会让附件在仍有消息指向它的时候消失。
+**没有任何东西被引用计数，因为没有任何东西被共享。** 压缩移除的是一条*消息*；那条消息所命名
+的附件，按各自的标识符保持可寻址，直到保留策略回收它们。计数只会为去重而存在，而上面一节
+拒绝了去重。
 
 **回收永不移除一个活引用所命名的内容。** 这就是保证的全部：悬空引用正是这个组件存在要防止的
 失败模式。
