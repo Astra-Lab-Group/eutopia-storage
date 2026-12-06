@@ -1,0 +1,41 @@
+site_name: eutopia-storage
+site_description: Durable state for Eutopia — storage domains, spill, attachments and workspaces.
+site_url: https://astra-lab-group.github.io/eutopia-storage/
+repo_url: https://github.com/Astra-Lab-Group/eutopia-storage
+edit_uri: edit/master/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+nav:
+  - Storage: index.md
+  - 存储: storage.md
+  - 溢出: spill.md
+  - 附件: attachment.md
+  - 工作区: workspace.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - tables
+  - toc:
+      permalink: true
+
+strict: true
