@@ -21,8 +21,8 @@ message is compacted, which is in
 | Attachment storage | The bytes |
 | The model request | The bytes of the ones the model is given |
 
-**A transcript that embedded the bytes would grow without bound.** Every turn would carry
-every image again, and compaction would have nothing to remove that a reader did not need.
+**A transcript carries references, not bytes.** Each turn carries the references of the
+messages in the context.
 
 **A reference is what compaction can drop.** The message keeps its structure; the reference
 survives; whether the model receives the content on a later turn is decided per request.
@@ -85,8 +85,7 @@ and a corrupted read — all before the content reaches a model.
 
 **Nothing is reference-counted, because nothing is shared.** Compaction removes a *message*;
 the attachments that message named remain addressable by their own identifiers until retention
-policy collects them. A count would exist only to serve deduplication, which the section above
-declines.
+policy collects them.
 
 **Collection never removes content a live reference names.** That is the whole of the
 guarantee: a dangling reference is the failure mode this component exists to prevent.
@@ -150,7 +149,7 @@ meaning changes when someone edits a file.
 | 内容与它声明的类型相符 | 拒绝——不相符不是一个警告 |
 
 **第三项检查才是要紧的。** 一个声明为图片、却装着别的东西的文件，要么是一个失误，要么是
-一次尝试；两种情况下 harness 都不能把它传下去。信任声明的类型，正是验证器变成绕过通道的方式。
+一次尝试；两种情况下 harness 都不能把它传下去。声明的类型不被信任。
 
 **准入上限按附件、也按请求。** 只有一个上限，会让一个调用者用上千个小文件绕过为「一个大
 文件」设计的检查。
@@ -171,8 +170,8 @@ meaning changes when someone edits a file.
 | 一条消息被移除 | 只要另一个还指向它，对象就不能被释放 |
 | 于是系统需要一个引用计数 | 而每一次移除都必须精确地减一 |
 
-**引用计数正是这条契约要避免的复杂度。** 下面一节说压缩不递减计数，因为一条消息是若干引用
-之一，而按消息计数会让附件在仍有消息指向它时消失。去重会让那个计数变成必须。
+**这条契约不由引用计数。** 压缩不递减计数：一条消息是若干引用之一，而附件按自己的标识符保持
+可寻址。
 
 **存储是廉价的；寿命的 bug 不是。** 一张图片的两个副本花费字节。一个共享对象加一次数错的
 引用，花费的是一条指向虚无的消息，而模型无法把它与一个从来就不存在的附件区分开。
@@ -194,8 +193,7 @@ meaning changes when someone edits a file.
 的附件，按各自的标识符保持可寻址，直到保留策略回收它们。计数只会为去重而存在，而上面一节
 拒绝了去重。
 
-**回收永不移除一个活引用所命名的内容。** 这就是保证的全部：悬空引用正是这个组件存在要防止的
-失败模式。
+**回收永不移除一个活引用所命名的内容。** 一个悬空引用是不可解析的。
 
 #### 一个附件不是什么
 

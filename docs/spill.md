@@ -60,9 +60,8 @@ than no handle: the model believes the value is reachable and finds that it is n
 | Replacing a tool result in a transcript | The tool executor or compaction |
 | Searching inside a spilled value | The tool that reads it back |
 
-**The interface is `save` and nothing else, plus a resolve for a retrieval.** A component that
-also decided what to save would be a policy in a storage primitive, and the two have different
-lifetimes: the primitive outlives every policy that uses it.
+**The interface is `save` and nothing else, plus a resolve for a retrieval.** Deciding what to
+save is a caller's job; this component stores and returns.
 
 ## Retrieval
 
@@ -77,8 +76,7 @@ the value, or an error naming that the handle is unknown or expired.
 | The backend cannot be reached | An error naming the backend |
 
 **Expired and unknown are different answers.** The first means the value existed and the
-retention policy removed it; the second means the locator was never valid. A caller that got
-one message for both would retry the wrong thing.
+retention policy removed it; the second means the locator was never valid.
 
 ## Two callers, one primitive
 
@@ -98,9 +96,8 @@ acts at the moment it holds the value, before it enters the transcript.
 **The second catches what no single result explains.** Twenty small results that are each
 individually reasonable can still fill a window; only something watching the total can see it.
 
-**That is why the primitive is small.** A component that decided for itself would have to know
-which of the two was asking, and would then be a policy with two masters. `save` and `resolve`
-are all either caller needs.
+**The primitive is small because two callers use it.** `save` and `resolve` are all either
+one needs.
 
 ## Size and the budget
 
@@ -108,9 +105,8 @@ are all either caller needs.
 "this value is 419 KB and the budget for this result is 8 KB" and acts; it does not measure the
 context and decide for itself.
 
-**A spilled value is charged to the context as the locator.** What remains in the context is
-the handle, the size and the label — tens of tokens rather than tens of thousands. That saving
-is the entire point, so a locator that grew into a summary would defeat it.
+**A spilled value is charged to the context as the locator.** What remains is the handle, the
+size and the label — tens of tokens rather than tens of thousands.
 
 **A value below the budget is not spilled.** Spilling a small value adds a retrieval step and
 saves nothing.
@@ -224,7 +220,7 @@ saves nothing.
 然后行动；它不测量上下文并自行决定。
 
 **一个被溢出的值以定位符的形式计入上下文。** 留在上下文里的是句柄、大小与标签——几十个 token
-而不是几万个。这个节省正是溢出的全部意义，因此一个长成摘要的定位符会毁掉它。
+而不是几万个。
 
 **低于预算的值不被溢出。** 溢出一个小值增加了一次取回，什么也没省下。
 
@@ -235,5 +231,5 @@ saves nothing.
 | 值被保存，而非截断 | 模型可以够到上下文装不下的东西 |
 | 定位符跨越重启 | 之后无法解析的句柄比没有更糟 |
 | 过期与未知可区分 | 调用者重试正确的东西，或者什么都不重试 |
-| 句柄是廉价的 | 节省正是溢出存在的理由 |
+| 句柄是廉价的 | 上下文以定位符计价 |
 | 原语内没有策略 | 策略变化不改变存储原语 |
