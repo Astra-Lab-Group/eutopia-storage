@@ -36,23 +36,31 @@ a computation repeated per operation.
 would be a second way to say where a task operates, and the two would disagree exactly when it
 mattered.
 
-## What "inside" means
+## What this component supplies, and what it does not decide
 
-**A path is inside when its canonical form is beneath the root's canonical form.** Prefix
-matching on the string is not the test: `/workspace/eutopia-old` starts with `/workspace/eutopia`
-and is not inside it.
+**It supplies a canonical path. It does not decide what is inside.**
 
-| Situation | Inside? |
+That distinction is the whole of this section. A workspace is the thing that knows *which*
+directory a task operates in; whether a given path is inside it is a question about a policy,
+and a policy has one owner.
+
+| Question | Answered by |
 |:--|:--|
-| `/workspace/eutopia/src/main.scm` | Yes |
-| `/workspace/eutopia` itself | Yes |
-| `/workspace/eutopia-old/file` | **No** — a sibling whose name shares a prefix |
-| `/workspace/eutopia/../secrets` | **No** — canonical form is outside |
-| A symlink inside pointing outside | **No** — the target's canonical form decides |
+| Which directory does this task operate in | `eutopia-workspace` |
+| What is the canonical form of that directory | `eutopia-workspace`, at registration |
+| Is this path inside it, for this session | `eutopia-sandbox-policy` |
+| May this operation touch that path | `eutopia-permission` |
 
-**The symlink case is the one that gets forgotten.** A check performed on the path as written
-follows no link; the operation the path names follows one. The boundary must be measured on
-what the operation will reach, or it is measuring the wrong thing.
+**Two definitions of "inside" would be one too many.** If this component decided membership and
+the policy decided it too, they would agree until the day one of them learned about symlinks and
+the other did not. The failure would appear as a file written where the sandbox said it could
+not be, and nobody would be able to say which component was wrong.
+
+**Canonicalisation is this component's contribution to that answer.** A path with `..` in it, or
+one that traverses a link out of the root, makes every later comparison ambiguous — so it is
+resolved once, at registration, and the policy compares canonical forms. What the comparison
+means, and which sibling directories share a prefix, is stated in
+[Confinement](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.md).
 
 ## Membership
 
@@ -103,7 +111,7 @@ a process that can read the other.
 | Guarantee | Consequence |
 |:--|:--|
 | The root is canonical at registration | "Inside" is a fact, not a computation repeated per operation |
-| Membership is measured after canonicalisation | A sibling with a shared prefix, and a link out, are both outside |
+| The root is canonical, and only canonical | The policy compares one form, so a link out cannot slip past a string comparison |
 | The binding is in the session record | A resumed session returns to its own directory |
 | A missing workspace is reported | A resume does not silently land somewhere else |
 | The component names the boundary only | One answer serves every enforcer |
@@ -142,21 +150,28 @@ a process that can read the other.
 **一个工作区被登记一次、按名字指称。** 一个接受裸路径的工具，会是第二种「说任务在哪里操作」
 的方式，而两者会在最要命的时候产生分歧。
 
-#### 「之内」意味着什么
+#### 本组件提供什么，不决定什么
 
-**当一条路径的规范形式位于根的规范形式之下时，它在之内。** 对字符串做前缀匹配不是这个检验：
-`/workspace/eutopia-old` 以 `/workspace/eutopia` 开头，却不在它之内。
+**它提供一个规范路径。它不决定什么在之内。**
 
-| 情形 | 在之内？ |
+这个区分是本节的全部。一个工作区是知道*哪个*目录被一个任务操作的那个东西；一条给定路径是否
+在它之内，是一个关于策略的问题，而策略只有一个主人。
+
+| 问题 | 由谁回答 |
 |:--|:--|
-| `/workspace/eutopia/src/main.scm` | 是 |
-| `/workspace/eutopia` 本身 | 是 |
-| `/workspace/eutopia-old/file` | **否**——一个共享前缀的同级目录 |
-| `/workspace/eutopia/../secrets` | **否**——规范形式在外面 |
-| 内部一个指向外面的符号链接 | **否**——目标的规范形式决定 |
+| 这个任务在哪个目录里操作 | `eutopia-workspace` |
+| 那个目录的规范形式是什么 | `eutopia-workspace`，在登记时 |
+| 对这次会话而言，这条路径在它之内吗 | `eutopia-sandbox-policy` |
+| 这次操作可以触碰那条路径吗 | `eutopia-permission` |
 
-**符号链接这一种是最容易被忘记的。** 按写下来的路径做的检查不跟随链接；而那条路径所命名的
-操作会跟随。边界必须在操作将要触达的东西上度量，否则它度量的是错的东西。
+**两个「之内」的定义会多出一个。** 如果本组件判定隶属、策略也判定隶属，它们会一直一致，直到
+某天其中一个学会了符号链接而另一个没有。那个失败会表现为：一个文件被写到沙箱说不能写的地方，
+而没有人能说出是哪个组件错了。
+
+**规范化是本组件对那个答案的贡献。** 一条含有 `..` 的路径，或一条穿越链接走出根的路径，会让
+之后每一次比较都含糊——所以它在登记时被解析一次，由策略比较规范形式。比较意味着什么、
+哪些同级目录共享前缀，陈述在
+[约束](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.zh.md)中。
 
 #### 隶属
 
@@ -202,7 +217,7 @@ a process that can read the other.
 | 保证 | 后果 |
 |:--|:--|
 | 根在登记时是规范的 | 「之内」是一个事实，而不是每次操作重复一遍的计算 |
-| 隶属在规范化之后度量 | 共享前缀的同级目录、以及指向外面的链接，都在外面 |
+| 根是规范的，且只有规范形式 | 策略只比较一种形式，指向外面的链接无法溜过一次字符串比较 |
 | 绑定在会话记录里 | 恢复的会话回到它自己的目录 |
 | 缺失的工作区被报告 | 恢复不会静默地落在别处 |
 | 组件只命名边界 | 一个答案服务于每一个执行者 |
