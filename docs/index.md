@@ -28,7 +28,6 @@ The design this implements is [Eutopia's architecture](https://github.com/Astra-
 | `eutopia-attachment` | [附件](attachment.md) |
 | `eutopia-workspace` | [工作区](workspace.md) |
 
-**枢纽不做任何 I/O。** 后端拥有介质；域拥有语义。消费者点名一个域、从不点名后端——这正是让
-部署更换介质时消费者毫无察觉的东西。
+**枢纽不做任何 I/O。** 后端拥有介质；域拥有语义。消费者点名一个域、从不点名后端。
 
 本仓库实现的实现在 [Eutopia 的体系结构](https://github.com/Astra-Lab-Group/eutopia)中。

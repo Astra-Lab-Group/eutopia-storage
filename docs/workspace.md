@@ -28,13 +28,11 @@ boundary — that is [Confinement](https://github.com/Astra-Lab-Group/eutopia-ex
 | `sessions` | Which sessions are bound to it |
 
 **The path is resolved to a canonical form at registration, and that is what "inside" is
-measured against.** A path with `..` in it, or one that traverses a symlink out of the root,
-would make every later check ambiguous; resolving once means the answer is a fact rather than
-a computation repeated per operation.
+measured against.** A path with `..` in it, or one traversing a symlink out of the root, is
+ambiguous until resolved.
 
-**A workspace is registered once and referred to by name.** A tool that accepted a raw path
-would be a second way to say where a task operates, and the two would disagree exactly when it
-mattered.
+**A workspace is registered once and referred to by name.** Tools take a workspace name, not a
+raw path.
 
 ## What this component supplies, and what it does not decide
 
@@ -51,16 +49,13 @@ and a policy has one owner.
 | Is this path inside it, for this session | `eutopia-sandbox-policy` |
 | May this operation touch that path | `eutopia-permission` |
 
-**Two definitions of "inside" would be one too many.** If this component decided membership and
-the policy decided it too, they would agree until the day one of them learned about symlinks and
-the other did not. The failure would appear as a file written where the sandbox said it could
-not be, and nobody would be able to say which component was wrong.
+**Membership has one definition.** It is stated in
+[Confinement](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.md)
+and nowhere else.
 
 **Canonicalisation is this component's contribution to that answer.** A path with `..` in it, or
-one that traverses a link out of the root, makes every later comparison ambiguous — so it is
-resolved once, at registration, and the policy compares canonical forms. What the comparison
-means, and which sibling directories share a prefix, is stated in
-[Confinement](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.md).
+one traversing a link out of the root, is resolved once at registration; the policy compares
+canonical forms.
 
 ## Membership
 
@@ -73,8 +68,7 @@ means, and which sibling directories share a prefix, is stated in
 | Is the binding durable | Yes — a resumed session returns to its workspace |
 
 **The binding is in the session record, not in this component's memory.** A resumed session
-must return to the directory it was working in; a binding held only in memory would make a
-resume land somewhere else and look like data loss.
+returns to the directory it was working in.
 
 **A workspace that no longer exists is reported when the session resumes.** Not silently
 replaced with the current directory: the files the task was working on are gone, and that is a
@@ -89,10 +83,9 @@ fact the user needs.
 | Enforcing the filesystem constraint | `eutopia-sandbox` |
 | Listing the files in it | The file tool |
 
-**This component names the boundary; it does not enforce it.** That separation is what lets one
-answer serve several enforcers — a file tool writing a path, a terminal running a command, and a
-program-to-tool executor all resolve "inside the workspace" here and enforce it in their own
-dialect.
+**This component names the boundary; it does not enforce it.** A file tool writing a path, a
+terminal running a command, and a program-to-tool executor all take "inside the workspace" from
+one place and enforce it in their own dialect.
 
 ## Several workspaces
 
@@ -143,12 +136,10 @@ a process that can read the other.
 | `path` | 一个绝对路径，在登记时解析 |
 | `sessions` | 哪些会话绑定到它 |
 
-**路径在登记时被解析到一个规范形式，而「之内」正是相对它来度量。** 一个含有 `..` 的路径，
-或一个穿越符号链接走出根的路径，会让之后每一次检查都变得含糊；解析一次意味着答案是一个
-事实，而不是每次操作重复一遍的计算。
+**路径在登记时被解析到一个规范形式，隶属相对它来度量。** 一个含有 `..` 的路径，
+或一个穿越符号链接走出根的路径，在解析之前是含糊的。
 
-**一个工作区被登记一次、按名字指称。** 一个接受裸路径的工具，会是第二种「说任务在哪里操作」
-的方式，而两者会在最要命的时候产生分歧。
+**一个工作区被登记一次、按名字指称。** 工具取一个工作区名，而不是裸路径。
 
 #### 本组件提供什么，不决定什么
 
@@ -164,14 +155,12 @@ a process that can read the other.
 | 对这次会话而言，这条路径在它之内吗 | `eutopia-sandbox-policy` |
 | 这次操作可以触碰那条路径吗 | `eutopia-permission` |
 
-**两个「之内」的定义会多出一个。** 如果本组件判定隶属、策略也判定隶属，它们会一直一致，直到
-某天其中一个学会了符号链接而另一个没有。那个失败会表现为：一个文件被写到沙箱说不能写的地方，
-而没有人能说出是哪个组件错了。
+**隶属只有一个定义。** 它陈述在
+[约束](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.zh.md)中，
+不在别处。
 
-**规范化是本组件对那个答案的贡献。** 一条含有 `..` 的路径，或一条穿越链接走出根的路径，会让
-之后每一次比较都含糊——所以它在登记时被解析一次，由策略比较规范形式。比较意味着什么、
-哪些同级目录共享前缀，陈述在
-[约束](https://github.com/Astra-Lab-Group/eutopia-execution/blob/master/docs/confinement.zh.md)中。
+**规范化是本组件对那个答案的贡献。** 一条含有 `..` 的路径，或一条穿越链接走出根的路径，在登记
+时被解析一次；策略比较规范形式。
 
 #### 隶属
 
@@ -183,8 +172,7 @@ a process that can read the other.
 | 一个工作区可以有很多会话吗 | 可以，那是寻常的 |
 | 绑定是持久的吗 | 是——恢复的会话回到它的工作区 |
 
-**绑定在会话记录里，不在本组件的内存里。** 一个恢复的会话必须回到它原本工作的目录；只存在
-于内存里的绑定会让恢复落在别处，看起来像数据丢失。
+**绑定在会话记录里，不在本组件的内存里。** 一个恢复的会话回到它原本工作的目录。
 
 **一个不再存在的工作区在会话恢复时被报告。** 不会静默地替换为当前目录：任务正在处理的文件
 已经不在了，而这是一个用户需要知道的事实。
@@ -198,9 +186,8 @@ a process that can read the other.
 | 执行文件系统约束 | `eutopia-sandbox` |
 | 列出它里面的文件 | 文件工具 |
 
-**本组件命名边界；它不执行它。** 这个分离正是让一个答案服务于多个执行者的东西——一个写路径
-的文件工具、一个跑命令的终端、一个程序化工具执行器，都在这里解析「工作区之内」，并各自以自己
-的方言执行。
+**本组件命名边界；它不执行它。** 一个写路径的文件工具、一个跑命令的终端、一个程序化工具执行器，
+都从同一处取「工作区之内」这个答案，并各自以自己的方言执行。
 
 #### 多个工作区
 

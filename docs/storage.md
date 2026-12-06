@@ -19,9 +19,8 @@ components.
 | Backend | A medium: files, a database, memory | What the data means |
 | Domain | Meaning: records, schemas, change notification | Which medium holds them |
 
-**The hub performs no I/O, and that is the design.** A hub that could read would become a
-second place a medium is chosen; a deployment that wanted a different medium would have to
-change the hub rather than register a backend.
+**The hub performs no I/O.** A backend owns the medium; a deployment changes medium by
+registering a backend.
 
 **A domain is what a consumer depends on.** A consumer names a domain; it never names a
 backend. That is what lets a deployment move from files to a database without a consumer
@@ -41,8 +40,7 @@ learning about it.
 | `backend` | An implementation of the backend interface |
 
 **A backend reads and writes whole units.** The interface has no query language, no partial
-update and no transaction. A backend that offered one would let consumers depend on it, and
-the next backend would have to offer the same one.
+update and no transaction.
 
 **Registration is by name, and a second registration of the same name replaces the first.**
 That is how a deployment overrides a default: it registers under the same name.
@@ -61,8 +59,7 @@ A domain gives a backend meaning.
 error with the offending field named, not a value returned and tripped over later.
 
 **A domain emits a change when a record changes.** The notification names the unit and the
-record's key, not the value: a listener that received the value would be receiving a copy, and
-two listeners would then hold two copies that can diverge.
+record's key, not the value.
 
 ## Consistency
 
@@ -117,11 +114,9 @@ deployment answer; a medium that loses a write is a correctness problem with no 
 | 后端 | 一个介质：文件、数据库、内存 | 数据意味着什么 |
 | 域 | 意义：记录、schema、变更通知 | 哪个介质持有它们 |
 
-**枢纽不做任何 I/O，这就是设计。** 一个能读的枢纽会成为第二个「选择介质」的地方；想要换
-介质的部署将不得不修改枢纽，而不是登记一个后端。
+**枢纽不做任何 I/O。** 后端拥有介质；部署通过登记一个后端来更换介质。
 
-**消费者依赖的是一个域。** 消费者点名一个域；它从不点名一个后端。这正是让部署可以从文件
-迁移到数据库、而消费者毫无察觉的东西。
+**消费者依赖的是一个域。** 消费者点名一个域；它从不点名一个后端。
 
 #### 一个后端
 
