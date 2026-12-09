@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for storage.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Storage
+  en: 978b29102a84e551
+  zh: f8a20aa6afe16571
+/2/2:  # Storage › Scope
+  en: 52bc43f32eac2eb3
+  zh: e60a934fec31d973
+/3/3:  # Storage › Two layers, one seam
+  en: 2e025c6b194925e7
+  zh: 87430e89783f7ffe
+/4/4:  # Storage › A backend
+  en: 69dea40148e339af
+  zh: 140eaa67cc991167
+/5/5:  # Storage › A domain
+  en: c059062cec061b3e
+  zh: f7a3280e804f7002
+/6/6:  # Storage › Consistency
+  en: 06fa52c4a4d51554
+  zh: a75b00722471a52a
+/7/7:  # Storage › What a medium must provide
+  en: b58f8055cd42f0ba
+  zh: 9aafee337809c724
+/8/8:  # Storage › What this component guarantees
+  en: 9f27812cdefed2ab
+  zh: 95d3b549f9ef4d16

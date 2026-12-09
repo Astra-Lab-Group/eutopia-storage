@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for attachment.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Attachment
+  en: e1b3fc72314817b1
+  zh: 16111a4554bdaf12
+/2/2:  # Attachment › Scope
+  en: be7ffa1f906da673
+  zh: 005780366c4cd916
+/3/3:  # Attachment › An attachment is a reference, not a payload
+  en: dbae37b38393604e
+  zh: d1ab6c97f28d01d2
+/4/4:  # Attachment › Admission
+  en: 7e66dc7faa960cb7
+  zh: 0961a582ff9a6a25
+/5/5:  # Attachment › Identity, and why identical content is still two objects
+  en: 846854cd45c77662
+  zh: 2497a2682edd6d8c
+/6/6:  # Attachment › Lifetime
+  en: 3b1f2f6a27d3a9cd
+  zh: e4599a3aba341ca7
+/7/7:  # Attachment › What an attachment is not
+  en: 3af07300ee1aca60
+  zh: f6de0b5ee3393436
+/8/8:  # Attachment › What this component guarantees
+  en: 016be71265b92239
+  zh: fac389816deb2fe4

@@ -24,10 +24,15 @@ theme:
 
 nav:
   - Storage: index.md
-  - 存储: storage.md
-  - 溢出: spill.md
-  - 附件: attachment.md
-  - 工作区: workspace.md
+  - 存储层: index.zh.md
+  - Storage medium: storage.md
+  - 存储: storage.zh.md
+  - Spill: spill.md
+  - 溢出: spill.zh.md
+  - Attachments: attachment.md
+  - 附件: attachment.zh.md
+  - Workspaces: workspace.md
+  - 工作区: workspace.zh.md
 
 markdown_extensions:
   - admonition

@@ -1,0 +1,23 @@
+# Bilingual-pair consistency record for README.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # eutopia-storage
+  en: acc631ceb8573263
+  zh: 02defbf8367590e7
+/2/2:  # eutopia-storage › What this repository is
+  en: f2f21708ba01cb0d
+  zh: 009f319ac7efbc06
+/3/3:  # eutopia-storage › Read in this order
+  en: 4f539911f5759851
+  zh: 575f46b3ae81772e
+/4/4:  # eutopia-storage › Ground
+  en: c298d23b18b8ded9
+  zh: 4ec2ba58923900d0
+/5/5:  # eutopia-storage › Build and check
+  en: e3b0c44298fc1c14
+  zh: e3b0c44298fc1c14
+/6/6:  # eutopia-storage › Licence
+  en: 6464aa6eabfaad20
+  zh: 7e78e6ec0126a981
