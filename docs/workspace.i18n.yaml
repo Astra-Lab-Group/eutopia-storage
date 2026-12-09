@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for workspace.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Workspace
+  en: f8a0abda5155102d
+  zh: e616a4ec1b94ed09
+/2/2:  # Workspace › Scope
+  en: d2ce26d548fa3cf1
+  zh: c68cfe13b4e605f4
+/3/3:  # Workspace › A workspace is a named root
+  en: 8c81aad785c80851
+  zh: f1177cc2e21b5b64
+/4/4:  # Workspace › What this component supplies, and what it does not decide
+  en: bb6f27471ac4eeac
+  zh: f7e5362e0c8d2ef6
+/5/5:  # Workspace › Membership
+  en: c302cca04a2e76f1
+  zh: 0cd0b16cfbab73c1
+/6/6:  # Workspace › What a workspace does not do
+  en: 6d5dee10bc146cf0
+  zh: ca9c95663a16e174
+/7/7:  # Workspace › Several workspaces
+  en: 9b1f55877b073731
+  zh: 68f48b017d6ab77d
+/8/8:  # Workspace › What this component guarantees
+  en: 72770de35fcd4e3a
+  zh: 9684b289ddc4f18d
