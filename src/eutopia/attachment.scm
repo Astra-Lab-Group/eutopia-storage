@@ -26,8 +26,19 @@
   (syntax-rules () ((_ value) (list 'root value))))
 
 (define (field fields k)
+  "A field's value.
+
+   A caller may pass every field as one alist or as several: the shapes are the
+   same record, and which one was written should not be a thing a caller has to
+   get right for the call to be understood."
   (let ((p (assq k fields)))
-    (and p (cadr p))))
+    (and p
+         (if (and (pair? (cdr p)) (list? (cdr p))) (cadr p) (cdr p)))))
+
+(define (flatten-fields fields)
+  "Every field list a caller passed, as one alist."
+  (append-map (lambda (f) (if (and (pair? f) (pair? (car f))) f (list f)))
+              fields))
 
 (define *root* "/var/lib/eutopia/attachments")
 (define *limit* 26214400)   ; 25 MiB per attachment
@@ -56,7 +67,8 @@
 (define (attachment-admit . fields)
   "Admit content before it is referenced. Returns a reference or a refusal naming the check
    that failed."
-  (let* ((c (field fields 'content))
+  (let* ((fields (flatten-fields fields))
+         (c (field fields 'content))
          (declared (field fields 'media-type)))
     (cond
      ((not declared)
