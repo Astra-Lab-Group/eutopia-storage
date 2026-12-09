@@ -4,9 +4,9 @@
 
 SHELL := /bin/bash
 
-.PHONY: check bilingual contracts site clean
+.PHONY: check bilingual contracts invariants site clean
 
-check: bilingual contracts
+check: bilingual contracts invariants
 
 # Both languages of every document are present and complete.
 bilingual:
@@ -15,6 +15,10 @@ bilingual:
 # Every component this repository ships has a contract document.
 contracts:
 	python3 scripts/verify-contracts.py
+
+# What the documents say the components do, as assertions against src/.
+invariants:
+	guile -L src test/invariants.scm
 
 site:
 	mkdocs build --clean --strict
