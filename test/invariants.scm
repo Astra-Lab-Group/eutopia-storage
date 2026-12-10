@@ -14,8 +14,17 @@
 (define reported '())
 
 (define (exports? module name)
-  (let ((m (resolve-module module #:ensure #f)))
-    (and m (module-variable m name) #t)))
+  "Whether a consumer importing MODULE can reach NAME.
+
+   The module's own bindings include private definitions, so an operation behind a
+   component's key would still answer yes. The interface is what an export list decides,
+   and a name declared there but never defined is present and unbound."
+  (catch #t
+    (lambda ()
+      (let* ((iface (resolve-interface module))
+             (v (module-variable iface name)))
+        (and v (variable-bound? v) #t)))
+    (lambda (key . args) #f)))
 
 (define (need component module names)
   "Fail once per component, naming every export it is missing."
