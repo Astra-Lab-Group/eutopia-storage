@@ -26,7 +26,7 @@
 (define-syntax key
   (syntax-rules () ((_ value) (list 'key value))))
 (define-syntax value
-  (syntax-rules () ((_ value) (list 'value value))))
+  (syntax-rules () ((_ v) (list 'value v))))
 (define-syntax on-change
   (syntax-rules () ((_ value) (list 'on-change value))))
 
