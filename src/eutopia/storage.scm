@@ -8,7 +8,9 @@
 (define-module (eutopia storage)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (storage-register storage-lookup storage-list storage-unregister
+  #:use-module (eutopia cordis)
+  #:export (component-provides component-version storage-service storage-effect-body
+            storage-register storage-lookup storage-list storage-unregister
             storage-domain-open
             domain-read domain-write domain-delete domain-list domain-listen
             make-json-backend backend-read backend-write backend-delete backend-list
@@ -160,3 +162,23 @@
   (let ((cb (field fields 'on-change)))
     (domain-add-listener! d cb)
     #t))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-storage))
+(define (component-version) "0.1.0")
+
+(define (storage-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'register storage-register)
+        (cons 'lookup storage-lookup)
+        (cons 'list storage-list)
+        (cons 'unregister storage-unregister)
+        (cons 'domain-open storage-domain-open)))
+
+(define (storage-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-storage (storage-service)))

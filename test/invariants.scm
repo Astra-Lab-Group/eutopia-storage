@@ -266,5 +266,41 @@
       #f))
 
 ;;; ---------------------------------------------------------------------------
+
+;;; ---------------------------------------------------------------------------
+;;; The component contract, checked for every component this repository ships.
+;;;
+;;; assembly.md §What a component is: component-provides, component-version, and the effect
+;;; body named after the component.
+;;; ---------------------------------------------------------------------------
+
+(define (component-export-list name)
+  (let ((iface (resolve-interface name)) (out '()))
+    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
+    out))
+
+(define (component-local name)
+  (let* ((parts (string-split (symbol->string name) #\-))
+         (local (if (and (pair? parts) (string=? (car parts) "eutopia"))
+                    (cdr parts) parts)))
+    (string-join local "-")))
+
+(define (component-body-name name)
+  (string->symbol (string-append (component-local name) "-effect-body")))
+
+(define (component-contract-holds? module)
+  (let* ((iface (component-export-list module))
+         (provides (let ((v (module-variable (resolve-interface module) 'component-provides)))
+                     (and v (variable-bound? v) ((variable-ref v))))))
+    (and (memq 'component-provides iface)
+         (memq 'component-version iface)
+         (and (list? provides) (pair? provides)
+              (every (lambda (name) (if (memq (component-body-name name) iface) #t #f))
+                     provides)))))
+
+(check-that "every storage component exports the contract, body named after the component"
+  (every (lambda (m) (component-contract-holds? m))
+         '((eutopia storage) (eutopia spill) (eutopia attachment) (eutopia workspace))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (= failed 0) 0 1))

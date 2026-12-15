@@ -18,7 +18,7 @@ contracts:
 
 # What the documents say the components do, as assertions against src/.
 invariants:
-	guile -L src test/invariants.scm
+	guile -L src -L ../eutopia/src -L ../eutopia-cordis/src test/invariants.scm
 
 site:
 	mkdocs build --clean --strict

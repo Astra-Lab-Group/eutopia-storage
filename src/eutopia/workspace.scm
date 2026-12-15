@@ -9,7 +9,9 @@
 (define-module (eutopia workspace)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (workspace-register workspace-lookup workspace-list workspace-bind
+  #:use-module (eutopia cordis)
+  #:export (component-provides component-version workspace-service workspace-effect-body
+            workspace-register workspace-lookup workspace-list workspace-bind
             workspace-of workspace-canonical
             ;; keyword forms
             name path session))
@@ -89,3 +91,24 @@
   (let ((s (field fields 'session)))
     (let ((hit (find (lambda (w) (memq s (caddr w))) *workspaces*)))
       (and hit (list 'workspace (list 'name (car hit)) (list 'path (cadr hit)))))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-workspace))
+(define (component-version) "0.1.0")
+
+(define (workspace-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'register workspace-register)
+        (cons 'lookup workspace-lookup)
+        (cons 'list workspace-list)
+        (cons 'bind workspace-bind)
+        (cons 'of workspace-of)
+        (cons 'canonical workspace-canonical)))
+
+(define (workspace-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-workspace (workspace-service)))

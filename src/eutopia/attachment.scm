@@ -9,9 +9,11 @@
 (define-module (eutopia attachment)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
+  #:use-module (eutopia cordis)
   #:use-module (ice-9 textual-ports)
   #:use-module (eutopia storage)
-  #:export (attachment-admit attachment-read attachment-ref attachment-configure
+  #:export (component-provides component-version attachment-service attachment-effect-body
+            attachment-admit attachment-read attachment-ref attachment-configure
             attachment-digest
             ;; keyword forms
             content media-type limit root))
@@ -127,3 +129,23 @@
                     (mkdir built))))
               parts)
     #t))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-attachment))
+(define (component-version) "0.1.0")
+
+(define (attachment-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'admit attachment-admit)
+        (cons 'read attachment-read)
+        (cons 'ref attachment-ref)
+        (cons 'configure attachment-configure)
+        (cons 'digest attachment-digest)))
+
+(define (attachment-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-attachment (attachment-service)))

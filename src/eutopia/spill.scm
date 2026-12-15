@@ -8,9 +8,11 @@
 (define-module (eutopia spill)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
+  #:use-module (eutopia cordis)
   #:use-module (ice-9 textual-ports)
   #:use-module (eutopia storage)
-  #:export (spill-save spill-ref spill-resolve spill-configure
+  #:export (component-provides component-version spill-service spill-effect-body
+            spill-save spill-ref spill-resolve spill-configure
             ;; keyword forms
             value label id retrieval root))
 
@@ -95,3 +97,22 @@
                     (mkdir built))))
               parts)
     #t))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-spill))
+(define (component-version) "0.1.0")
+
+(define (spill-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'save spill-save)
+        (cons 'ref spill-ref)
+        (cons 'resolve spill-resolve)
+        (cons 'configure spill-configure)))
+
+(define (spill-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-spill (spill-service)))
