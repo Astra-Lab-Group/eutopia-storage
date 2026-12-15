@@ -269,6 +269,34 @@
 
 ;;; ---------------------------------------------------------------------------
 
+;; workspace.md §Membership: "The binding is in the session record, not in this component's
+;; memory. A resumed session returns to the directory it was working in." A session handed in
+;; as a record answers from its own entries, so a fresh registry — a restart — still knows
+;; which workspace it was bound to.
+(check-that "a session's workspace binding is recorded in the session, and survives a new registry"
+  (if (need "eutopia-workspace" '(eutopia workspace)
+           '(workspace-register workspace-bind workspace-of))
+      (let* ((w (resolve-module '(eutopia workspace)))
+             (sess (resolve-module '(eutopia session)))
+             (register (module-ref w 'workspace-register))
+             (bind (module-ref w 'workspace-bind))
+             (of (module-ref w 'workspace-of))
+             (state1 ((module-ref w 'make-workspace-state)))
+             (session (module-ref sess 'session-open)))
+        (when (not (file-exists? "/tmp/es-ws-persist")) (mkdir "/tmp/es-ws-persist"))
+        (let ((rec (session (field 'id "s-persist") (field 'producer 'user))))
+          (register state1 (field 'name 'wpersist) (field 'path "/tmp/es-ws-persist"))
+          (bind state1 (field 'name 'wpersist) (field 'session rec))
+          ;; a second registry stands for a restart: the deployment registers its workspaces
+          ;; again, and the record still says which one this session was bound to.
+          (let* ((state2 ((module-ref w 'make-workspace-state)))
+                 (_ (register state2 (field 'name 'wpersist) (field 'path "/tmp/es-ws-persist")))
+                 (answer (of state2 (field 'session rec))))
+            (and (equal? 'workspace (car answer))
+                 (equal? 'wpersist (cadr (assoc 'name (cdr answer))))
+                 (equal? "/tmp/es-ws-persist" (cadr (assoc 'path (cdr answer))))))))
+      #f))
+
 ;;; ---------------------------------------------------------------------------
 ;;; The component contract, checked for every component this repository ships.
 ;;;

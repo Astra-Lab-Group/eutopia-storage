@@ -14,6 +14,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:use-module (eutopia cordis)
+  #:use-module (eutopia session)
   #:export (component-provides component-version workspace-service workspace-effect-body
             make-workspace-state
             workspace-register workspace-lookup workspace-list workspace-bind
@@ -80,12 +81,52 @@
   (map (lambda (w) (list 'workspace (list 'name (car w)) (list 'path (cadr w))))
        (reverse (workspaces state))))
 
+(define (workspace-bound? session-record name)
+  "Whether SESSION-RECORD's entries bind it to workspace NAME: a `workspace-bound` entry is
+   the record's own statement, and the last one wins."
+  (and (record? session-record)
+       (let ((entries (record-entries-of session-record)))
+         (let loop ((rest entries))
+           (cond ((null? rest) #f)
+                 ((and (eq? (entry-kind-of (car rest)) 'workspace-bound)
+                       (let ((c (entry-content-of (car rest))))
+                         (and (list? c)
+                              (let ((p (assq 'name (filter pair? c))))
+                                (and p (equal? (cdr p) name))))))
+                  #t)
+                 (else (loop (cdr rest))))))))
+
+(define (record-binding-name session-record)
+  "The workspace NAME the session record's last `workspace-bound` entry names, or #f."
+  (and (record? session-record)
+       (let ((entries (record-entries-of session-record)))
+         (let loop ((rest (reverse entries)))
+           (cond ((null? rest) #f)
+                 ((eq? (entry-kind-of (car rest)) 'workspace-bound)
+                  (let ((c (entry-content-of (car rest))))
+                    (and (list? c)
+                         (let ((p (assq 'name (filter pair? c)))) (and p (cdr p))))))
+                 (else (loop (cdr rest))))))))
+
 (define (workspace-bind state . fields)
-  "Bind a session to a workspace. One session, one workspace at a time."
+  "Bind a session to a workspace. One session, one workspace at a time.
+
+   The binding is recorded in the session's own record: a `workspace-bound` entry, so a
+   resumed session returns to the directory it was working in. The registry's session list
+   is the live index the record reconstructs; a caller that has the record but not the index
+   still answers from the record."
   (let ((n (field fields 'name))
         (s (field fields 'session)))
     (when (not (assoc n (workspaces state)))
       (error "workspace: no workspace named " n))
+    ;; workspace.md §Membership: "The binding is in the session record, not in this
+    ;; component's memory." Record it there when the session is a record; the registry's
+    ;; list is updated as well, because a lookup takes the fast path.
+    (when (record? s)
+      (session-append s
+                      (session-entry (kind 'workspace-bound)
+                                     (content (list (cons 'name n)))
+                                     (producer 'user))))
     ;; "Can a session be bound to two workspaces: not at one time."
     (set-workspaces!
      state
@@ -97,10 +138,21 @@
     (workspace-of state (list 'session s))))
 
 (define (workspace-of state . fields)
-  "Which workspace a session is bound to, or #f."
+  "Which workspace a session is bound to, or #f.
+
+   A session handed in as a record answers from its own `workspace-bound` entries when the
+   registry's live index has not seen it — a resumed session, and a caller that has the
+   record and not the bind call — so the binding survives a restart."
   (let ((s (field fields 'session)))
     (let ((hit (find (lambda (w) (memq s (caddr w))) (workspaces state))))
-      (and hit (list 'workspace (list 'name (car hit)) (list 'path (cadr hit)))))))
+      (cond
+       (hit (list 'workspace (list 'name (car hit)) (list 'path (cadr hit))))
+       ((record? s)
+        (let ((n (record-binding-name s)))
+          (and n
+               (let ((w (assoc n (workspaces state))))
+                 (and w (list 'workspace (list 'name (car w)) (list 'path (cadr w))))))))
+       (else #f)))))
 
 ;; ---------------------------------------------------------------------------
 ;; The component
