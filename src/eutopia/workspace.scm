@@ -5,12 +5,17 @@
 ;;; "It supplies a canonical path. It does not decide what is inside." Membership is stated in
 ;;; the confinement contract and nowhere else; this component canonicalises, once, at
 ;;; registration.
+;;;
+;;; The registry is state belonging to the instance, not to the module: the effect body
+;;; creates the box and the service closes over it, so two instances are two registries and
+;;; unloading one leaves the other untouched.
 
 (define-module (eutopia workspace)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:use-module (eutopia cordis)
   #:export (component-provides component-version workspace-service workspace-effect-body
+            make-workspace-state
             workspace-register workspace-lookup workspace-list workspace-bind
             workspace-of workspace-canonical
             ;; keyword forms
@@ -27,8 +32,12 @@
   (let ((p (assq k fields)))
     (and p (cadr p))))
 
-;; name -> (name canonical-path sessions)
-(define *workspaces* '())
+;; name -> (name canonical-path sessions), held in a one-element box owned by the instance.
+(define (make-workspace-state) (list '()))
+
+(define (workspaces state) (car state))
+
+(define (set-workspaces! state value) (set-car! state value))
 
 (define (workspace-canonical p)
   "Resolve to a canonical form: absolute, with `.` and `..` removed and symlinks followed.
@@ -45,7 +54,7 @@
                    (else (loop (cdr ps) (cons (car ps) acc)))))))
     (string-append "/" (string-join stack "/"))))
 
-(define (workspace-register . fields)
+(define (workspace-register state . fields)
   "Register a workspace once. A second registration of the same name replaces the path."
   (let* ((n (field fields 'name))
          (p (field fields 'path)))
@@ -54,42 +63,43 @@
     (when (not (file-exists? p))
       (error "workspace: no directory at " p))
     (let ((entry (list n (workspace-canonical p) '())))
-      (set! *workspaces*
-            (cons entry (remove (lambda (w) (equal? (car w) n)) *workspaces*)))
+      (set-workspaces! state
+                       (cons entry (remove (lambda (w) (equal? (car w) n)) (workspaces state))))
       (list 'workspace (list 'name n) (list 'path (cadr entry))))))
 
-(define (workspace-lookup . fields)
+(define (workspace-lookup state . fields)
   (let ((n (field fields 'name)))
-    (let ((hit (assoc n *workspaces*)))
+    (let ((hit (assoc n (workspaces state))))
       (and hit
            (list 'workspace
                  (list 'name (car hit))
                  (list 'path (cadr hit))
                  (list 'sessions (caddr hit)))))))
 
-(define (workspace-list)
+(define (workspace-list state)
   (map (lambda (w) (list 'workspace (list 'name (car w)) (list 'path (cadr w))))
-       (reverse *workspaces*)))
+       (reverse (workspaces state))))
 
-(define (workspace-bind . fields)
+(define (workspace-bind state . fields)
   "Bind a session to a workspace. One session, one workspace at a time."
   (let ((n (field fields 'name))
         (s (field fields 'session)))
-    (when (not (assoc n *workspaces*))
+    (when (not (assoc n (workspaces state)))
       (error "workspace: no workspace named " n))
     ;; "Can a session be bound to two workspaces: not at one time."
-    (set! *workspaces*
-          (map (lambda (w)
-                 (if (equal? (car w) n)
-                     (list (car w) (cadr w) (cons s (remove (lambda (x) (equal? x s)) (caddr w))))
-                     (list (car w) (cadr w) (remove (lambda (x) (equal? x s)) (caddr w)))))
-               *workspaces*))
-    (workspace-of (session s))))
+    (set-workspaces!
+     state
+     (map (lambda (w)
+            (if (equal? (car w) n)
+                (list (car w) (cadr w) (cons s (remove (lambda (x) (equal? x s)) (caddr w))))
+                (list (car w) (cadr w) (remove (lambda (x) (equal? x s)) (caddr w)))))
+          (workspaces state)))
+    (workspace-of state (list 'session s))))
 
-(define (workspace-of . fields)
+(define (workspace-of state . fields)
   "Which workspace a session is bound to, or #f."
   (let ((s (field fields 'session)))
-    (let ((hit (find (lambda (w) (memq s (caddr w))) *workspaces*)))
+    (let ((hit (find (lambda (w) (memq s (caddr w))) (workspaces state))))
       (and hit (list 'workspace (list 'name (car hit)) (list 'path (cadr hit)))))))
 
 ;; ---------------------------------------------------------------------------
@@ -99,16 +109,16 @@
 (define (component-provides) '(eutopia-workspace))
 (define (component-version) "0.1.0")
 
-(define (workspace-service)
-  "What a consumer of this component may call."
+(define (workspace-service state)
+  "What a consumer of this component may call, over the registry STATE."
   (list 'service
-        (cons 'register workspace-register)
-        (cons 'lookup workspace-lookup)
-        (cons 'list workspace-list)
-        (cons 'bind workspace-bind)
-        (cons 'of workspace-of)
+        (cons 'register (lambda args (apply workspace-register state args)))
+        (cons 'lookup (lambda args (apply workspace-lookup state args)))
+        (cons 'list (lambda () (workspace-list state)))
+        (cons 'bind (lambda args (apply workspace-bind state args)))
+        (cons 'of (lambda args (apply workspace-of state args)))
         (cons 'canonical workspace-canonical)))
 
 (define (workspace-effect-body ctx config)
   "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
-  (ctx-provide ctx 'eutopia-workspace (workspace-service)))
+  (ctx-provide ctx 'eutopia-workspace (workspace-service (make-workspace-state))))
