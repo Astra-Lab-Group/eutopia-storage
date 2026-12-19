@@ -153,8 +153,22 @@
       (when (not (file-exists? (string-append *root* "/uploads")))
         (mkdir-p (string-append *root* "/uploads")))
       (mkdir-p (upload-dir id))
+      ;; What was declared at open is what a commit is held to: the type to admit under,
+      ;; and the size the assembled bytes must add up to.
+      (call-with-output-file (string-append (upload-dir id) "/.declared")
+        (lambda (port)
+          (write (list (cons 'media-type (symbol->string declared))
+                       (cons 'bytes total))
+                 port)
+          (force-output port)))
       (list (list 'upload-id id)
             (list 'chunk-size *chunk-size*)))))
+
+(define (upload-declared dir)
+  "The declaration an upload was opened with: (media-type . symbol), (bytes . n) or #f."
+  (let ((p (string-append dir "/.declared")))
+    (and (file-exists? p)
+         (call-with-input-file p (lambda (port) (read port))))))
 
 (define (upload-chunk . fields)
   "Store one numbered chunk of an upload. An index sent twice overwrites; order does not
@@ -169,17 +183,21 @@
         (lambda (port) (display data port) (force-output port)))
       (list (list 'index index)))))
 
+(define (upload-chunk-indices dir)
+  "The chunk indices staged in DIR. The `.declared` declaration is not a chunk."
+  (sort (map string->number
+             (remove (lambda (f)
+                       (or (string=? f ".") (string=? f "..") (string=? f ".declared")))
+                     (scandir dir)))
+        <))
+
 (define (upload-status . fields)
   "The indices of the chunks received so far, so a client sends only the missing ones."
   (let* ((fields (flatten-fields fields))
          (id (field fields 'upload-id))
          (dir (upload-dir id)))
     (and id (file-exists? dir)
-         (list (cons 'received
-                     (sort (map string->number
-                                (remove (lambda (f) (or (string=? f ".") (string=? f "..")))
-                                        (scandir dir)))
-                           <))))))
+         (list (cons 'received (upload-chunk-indices dir))))))
 
 (define (upload-abort . fields)
   "Drop an abandoned upload: its staged chunks are removed."
@@ -197,29 +215,41 @@
 
 (define (upload-commit . fields)
   "Assemble the chunks in index order and admit the content: returns the attachment
-   reference, or a refusal naming the check that failed."
+   reference, or a refusal naming the check that failed. The declaration made at open is
+   what the assembled bytes are held to — the type to admit under, the size they must add
+   up to — and a declared DIGEST is checked against them."
   (let* ((fields (flatten-fields fields))
          (id (field fields 'upload-id))
-         (declared (field fields 'media-type))
          (dir (upload-dir id))
-         (chunks (if (file-exists? dir)
-                     (sort (map string->number
-                                (remove (lambda (f) (or (string=? f ".") (string=? f "..")))
-                                        (scandir dir)))
-                           <)
-                     '())))
-    (if (null? chunks)
-        (list 'refused 'no-upload id)
-        (let* ((content (call-with-output-string
-                         (lambda (out)
-                           (for-each (lambda (i)
-                                       (call-with-input-file
-                                           (string-append dir "/" (number->string i))
-                                           (lambda (port) (display (get-string-all port) out))))
-                                     chunks))))
-               (ref (attachment-admit (list 'content content) (list 'media-type declared))))
+         (decl (and (file-exists? dir) (upload-declared dir)))
+         (declared (and decl (string->symbol (cdr (assq 'media-type decl)))))
+         (declared-bytes (and decl (cdr (assq 'bytes decl))))
+         (expected (field fields 'digest))
+         (chunks (if (file-exists? dir) (upload-chunk-indices dir) '())))
+    (cond
+     ((null? chunks) (list 'refused 'no-upload id))
+     (else
+      (let* ((content (call-with-output-string
+                       (lambda (out)
+                         (for-each (lambda (i)
+                                     (call-with-input-file
+                                         (string-append dir "/" (number->string i))
+                                         (lambda (port) (display (get-string-all port) out))))
+                                   chunks))))
+             (actual (attachment-digest content)))
+        (cond
+         ((and declared-bytes
+               (not (= (string-length content) declared-bytes)))
           (upload-abort (list 'upload-id id))
-          ref))))
+          (list 'refused 'size-does-not-match declared-bytes (string-length content)))
+         ((and expected (not (string=? expected actual)))
+          (upload-abort (list 'upload-id id))
+          (list 'refused 'digest-does-not-match expected actual))
+         (else
+          (let ((ref (attachment-admit (list 'content content)
+                                       (list 'media-type declared))))
+            (upload-abort (list 'upload-id id))
+            ref))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The component

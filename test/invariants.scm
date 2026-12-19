@@ -365,5 +365,33 @@
            #t)))
       #f))
 
+;; A commit is held to the declaration made at open: the size must add up, and a declared
+;; digest must match. A refusal drops the upload.
+(check-that "a commit refuses a size or digest that contradicts what was declared"
+  (if (need "eutopia-attachment" '(eutopia attachment)
+           '(upload-open upload-chunk upload-commit))
+      (let* ((a (resolve-module '(eutopia attachment)))
+             (configure (module-ref a 'attachment-configure))
+             (open (module-ref a 'upload-open))
+             (chunk (module-ref a 'upload-chunk))
+             (commit (module-ref a 'upload-commit))
+             (status (module-ref a 'upload-status)))
+        (configure (field 'root "/tmp/es-att-chunk-refuse"))
+        (let* ((op (open (field 'media-type 'text/plain) (field 'bytes 10)))
+               (id (cadr (assoc 'upload-id op))))
+          (chunk (field 'upload-id id) (field 'index 0) (field 'data "hello"))
+          ;; declared 10 bytes, sent 5
+          (let ((r (commit (field 'upload-id id))))
+            (and (equal? (list-head r 2) (list 'refused 'size-does-not-match))
+                 ;; the upload is gone after the refusal
+                 (not (status (field 'upload-id id))))))
+        (let* ((op (open (field 'media-type 'text/plain) (field 'bytes 10)))
+               (id (cadr (assoc 'upload-id op))))
+          (chunk (field 'upload-id id) (field 'index 0) (field 'data "helloworld"))
+          (let ((r (commit (field 'upload-id id) (field 'digest "not-the-digest"))))
+            (and (equal? (car r) 'refused)
+                 (equal? (cadr r) 'digest-does-not-match)))))
+      #f))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (= failed 0) 0 1))
