@@ -11,10 +11,12 @@
   #:use-module (ice-9 format)
   #:use-module (eutopia cordis)
   #:use-module (ice-9 textual-ports)
+  #:use-module (ice-9 ftw)
   #:use-module (eutopia storage)
   #:export (component-provides component-version attachment-service attachment-effect-body
             attachment-admit attachment-read attachment-ref attachment-configure
             attachment-digest
+            upload-open upload-chunk upload-status upload-abort upload-commit
             ;; keyword forms
             content media-type limit root))
 
@@ -131,6 +133,95 @@
     #t))
 
 ;; ---------------------------------------------------------------------------
+;; Chunked staging: an upload is opened, its bytes arrive as numbered chunks,
+;; and a commit admits the assembled content as one attachment.
+;; ---------------------------------------------------------------------------
+
+(define *chunk-size* 1048576)   ; 1 MiB per chunk
+
+(define (upload-dir id) (string-append *root* "/uploads/" id))
+
+(define (upload-open . fields)
+  "Open an upload: the declared media type and the total size; answers an upload id and
+   the chunk size. The bytes are not admitted yet — a commit is where they are."
+  (let* ((fields (flatten-fields fields))
+         (declared (field fields 'media-type))
+         (total (field fields 'bytes))
+         (id (string-append "up-" (number->string (get-internal-real-time)) "-"
+                            (number->string (random 1000000)))))
+    (when declared
+      (when (not (file-exists? (string-append *root* "/uploads")))
+        (mkdir-p (string-append *root* "/uploads")))
+      (mkdir-p (upload-dir id))
+      (list (list 'upload-id id)
+            (list 'chunk-size *chunk-size*)))))
+
+(define (upload-chunk . fields)
+  "Store one numbered chunk of an upload. An index sent twice overwrites; order does not
+   matter; several may be in flight at once."
+  (let* ((fields (flatten-fields fields))
+         (id (field fields 'upload-id))
+         (index (field fields 'index))
+         (data (field fields 'data))
+         (dir (upload-dir id)))
+    (when (and id index data (file-exists? dir))
+      (call-with-output-file (string-append dir "/" (number->string index))
+        (lambda (port) (display data port) (force-output port)))
+      (list (list 'index index)))))
+
+(define (upload-status . fields)
+  "The indices of the chunks received so far, so a client sends only the missing ones."
+  (let* ((fields (flatten-fields fields))
+         (id (field fields 'upload-id))
+         (dir (upload-dir id)))
+    (and id (file-exists? dir)
+         (list (cons 'received
+                     (sort (map string->number
+                                (remove (lambda (f) (or (string=? f ".") (string=? f "..")))
+                                        (scandir dir)))
+                           <))))))
+
+(define (upload-abort . fields)
+  "Drop an abandoned upload: its staged chunks are removed."
+  (let* ((fields (flatten-fields fields))
+         (id (field fields 'upload-id))
+         (dir (upload-dir id)))
+    (when (and id (file-exists? dir))
+      (for-each (lambda (f)
+                  (when (not (or (string=? f ".") (string=? f "..")))
+                    (let ((p (string-append dir "/" f)))
+                      (when (file-exists? p) (delete-file p)))))
+                (scandir dir))
+      (rmdir dir)))
+  #t)
+
+(define (upload-commit . fields)
+  "Assemble the chunks in index order and admit the content: returns the attachment
+   reference, or a refusal naming the check that failed."
+  (let* ((fields (flatten-fields fields))
+         (id (field fields 'upload-id))
+         (declared (field fields 'media-type))
+         (dir (upload-dir id))
+         (chunks (if (file-exists? dir)
+                     (sort (map string->number
+                                (remove (lambda (f) (or (string=? f ".") (string=? f "..")))
+                                        (scandir dir)))
+                           <)
+                     '())))
+    (if (null? chunks)
+        (list 'refused 'no-upload id)
+        (let* ((content (call-with-output-string
+                         (lambda (out)
+                           (for-each (lambda (i)
+                                       (call-with-input-file
+                                           (string-append dir "/" (number->string i))
+                                           (lambda (port) (display (get-string-all port) out))))
+                                     chunks))))
+               (ref (attachment-admit (list 'content content) (list 'media-type declared))))
+          (upload-abort (list 'upload-id id))
+          ref))))
+
+;; ---------------------------------------------------------------------------
 ;; The component
 ;; ---------------------------------------------------------------------------
 
@@ -144,7 +235,13 @@
         (cons 'read attachment-read)
         (cons 'ref attachment-ref)
         (cons 'configure attachment-configure)
-        (cons 'digest attachment-digest)))
+        (cons 'digest attachment-digest)
+        ;; chunked staging
+        (cons 'upload-open upload-open)
+        (cons 'upload-chunk upload-chunk)
+        (cons 'upload-status upload-status)
+        (cons 'upload-abort upload-abort)
+        (cons 'upload-commit upload-commit)))
 
 (define (attachment-effect-body ctx config)
   "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
