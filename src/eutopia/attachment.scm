@@ -274,5 +274,10 @@
         (cons 'upload-commit upload-commit)))
 
 (define (attachment-effect-body ctx config)
-  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`.
+   The deployment's component configuration owns the storage root and admission limit; apply it
+   before publishing the service so a process never falls back to a system path merely because
+   the document named a different one."
+  (when (and config (pair? config))
+    (apply attachment-configure config))
   (ctx-provide ctx 'eutopia-attachment (attachment-service)))
