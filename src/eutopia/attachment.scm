@@ -13,7 +13,7 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 ftw)
   #:use-module (eutopia storage)
-  #:export (component-provides component-version attachment-service attachment-effect-body
+  #:export (component-provides component-version component-config attachment-service attachment-effect-body
             attachment-admit attachment-read attachment-ref attachment-configure
             attachment-digest
             upload-open upload-chunk upload-status upload-abort upload-commit
@@ -256,6 +256,10 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-attachment))
+(define (component-config)
+  "What this component's configuration fields are (configuration.md §What a field accepts)."
+  '((root   ((type text)))
+    (limit  ((type number)))))
 (define (component-version) "0.1.0")
 
 (define (attachment-service)
