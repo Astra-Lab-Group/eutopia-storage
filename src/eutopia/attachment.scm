@@ -260,7 +260,7 @@
   "What this component's configuration fields are (configuration.md §What a field accepts)."
   '((root   ((type text)))
     (limit  ((type number)))))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (attachment-service)
   "What a consumer of this component may call."
