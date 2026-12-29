@@ -90,6 +90,24 @@ policy collects them.
 **Collection never removes content a live reference names.** That is the whole of the
 guarantee: a dangling reference is the failure mode this component exists to prevent.
 
+## Chunked staging
+
+**A large upload arrives in numbered chunks and is admitted at a commit.** Open an upload with
+its media type and total size; the bytes follow as numbered chunks, in any order, possibly
+repeated, possibly concurrent; a status answers which indices are already stored; a commit
+assembles them and admits the content — the declaration made at open is what it is held to.
+
+| Step | What it does | Failure |
+|:--|:--|:--|
+| open | Declares media type and total size; answers an upload-id and a chunk size | No media type declared: no upload is opened |
+| chunk | Stores one numbered chunk (an index sent twice overwrites) | Unknown upload-id: nothing is stored |
+| status | The indices received so far, for resuming | — |
+| commit | Assembles in index order, checks the declared size and any declared digest, then admission | Size or digest mismatch: refused, staged chunks dropped |
+| abort | Drops the staged chunks of an abandoned upload | Unknown upload-id: harmless |
+
+**A commit's refusal drops the upload.** A retry after a bad upload starts again from open:
+the staged chunks are not kept for a second attempt at a different declaration.
+
 ## What an attachment is not
 
 | Not an attachment | Whose |

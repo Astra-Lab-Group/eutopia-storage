@@ -2,11 +2,13 @@
 #
 # Nothing here installs anything. The toolchain arrives from `guix shell -D -f guix.scm`.
 
-SHELL := /bin/bash
+SHELL := bash
 
-.PHONY: check pairing contracts invariants site clean
+.PHONY: check pairing contracts invariants site clean test docs
 
-check: pairing contracts invariants
+check: docs test
+docs: pairing contracts
+test: invariants
 
 # Every document carries both languages, as a pair that is recorded and checked.
 pairing:

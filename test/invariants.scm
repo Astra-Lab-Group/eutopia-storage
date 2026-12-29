@@ -332,5 +332,66 @@
   (every (lambda (m) (component-contract-holds? m))
          '((eutopia storage) (eutopia spill) (eutopia attachment) (eutopia workspace))))
 
+;; attachment.md §Chunked staging: an upload opens, its bytes arrive numbered (any order,
+;; possibly repeated), a status answers what is there, a commit admits the assembled content.
+(check-that "chunks may arrive out of order, a status says what is there, a commit admits it"
+  (if (need "eutopia-attachment" '(eutopia attachment)
+           '(upload-open upload-chunk upload-status upload-commit upload-abort))
+      (let* ((a (resolve-module '(eutopia attachment)))
+             (configure (module-ref a 'attachment-configure))
+             (open (module-ref a 'upload-open))
+             (chunk (module-ref a 'upload-chunk))
+             (status (module-ref a 'upload-status))
+             (commit (module-ref a 'upload-commit))
+             (abort (module-ref a 'upload-abort))
+             (read* (module-ref a 'attachment-read))
+             (op (begin (configure (field 'root "/tmp/es-att-chunks"))
+                        (open (field 'media-type 'text/plain) (field 'bytes 10))))
+             (id (cadr (assoc 'upload-id op))))
+        (chunk (field 'upload-id id) (field 'index 1) (field 'data "world"))
+        (chunk (field 'upload-id id) (field 'index 0) (field 'data "hello"))
+        ;; sending an index twice is not an error
+        (chunk (field 'upload-id id) (field 'index 0) (field 'data "hello"))
+        (let* ((st (status (field 'upload-id id)))
+               (received (cdr (assoc 'received st)))
+               (ref (commit (field 'upload-id id) (field 'media-type 'text/plain))))
+          (and
+           (equal? received '(0 1))
+           (eq? (car ref) 'attachment-ref)
+           (equal? "helloworld"
+                   (read* (field 'id (cadr (assoc 'id (cdr ref))))))
+           ;; abort is harmless on an upload already committed (its directory is gone)
+           (abort (field 'upload-id id))
+           #t)))
+      #f))
+
+;; A commit is held to the declaration made at open: the size must add up, and a declared
+;; digest must match. A refusal drops the upload.
+(check-that "a commit refuses a size or digest that contradicts what was declared"
+  (if (need "eutopia-attachment" '(eutopia attachment)
+           '(upload-open upload-chunk upload-commit))
+      (let* ((a (resolve-module '(eutopia attachment)))
+             (configure (module-ref a 'attachment-configure))
+             (open (module-ref a 'upload-open))
+             (chunk (module-ref a 'upload-chunk))
+             (commit (module-ref a 'upload-commit))
+             (status (module-ref a 'upload-status)))
+        (configure (field 'root "/tmp/es-att-chunk-refuse"))
+        (let* ((op (open (field 'media-type 'text/plain) (field 'bytes 10)))
+               (id (cadr (assoc 'upload-id op))))
+          (chunk (field 'upload-id id) (field 'index 0) (field 'data "hello"))
+          ;; declared 10 bytes, sent 5
+          (let ((r (commit (field 'upload-id id))))
+            (and (equal? (list-head r 2) (list 'refused 'size-does-not-match))
+                 ;; the upload is gone after the refusal
+                 (not (status (field 'upload-id id))))))
+        (let* ((op (open (field 'media-type 'text/plain) (field 'bytes 10)))
+               (id (cadr (assoc 'upload-id op))))
+          (chunk (field 'upload-id id) (field 'index 0) (field 'data "helloworld"))
+          (let ((r (commit (field 'upload-id id) (field 'digest "not-the-digest"))))
+            (and (equal? (car r) 'refused)
+                 (equal? (cadr r) 'digest-does-not-match)))))
+      #f))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (= failed 0) 0 1))
